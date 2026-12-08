@@ -1,0 +1,81 @@
+<!-- kalo opsi nomor nya gak ada berarti: Product not found, dan bali lagi ke pilihan awal -->
+<!-- kalo misal nya opsi nomor barang nya ada, lanjut ke page baru yaitu nominasi yang mau dibeli -->
+<!-- kalo nominasi nya kebanyakan muncul ke page stok nya tidak cukup, lalu balik lagi ke page nominasi yang mau dibeli -->
+<!-- kalo niminal nya cukup, berarti langsung ke page berikut nya yaitu total harga nya dengan nominal yang diperlukan -->
+<script>
+  let products = {
+    1: { name: "Keyboard", price: 250000, stock: 10 },
+    2: { name: "Mouse", price: 150000, stock: 20 },
+    3: { name: "Headset", price: 350000, stock: 5 }
+};
+
+let productNumber;
+let quantity;
+let selectedProduct;
+let total;
+
+// PRODUCT SELECTION
+while (true) {
+
+    productNumber = prompt(
+        "PRODUCT SELECTION\n\n" +
+        "1. Keyboard - Rp250.000\n" +
+        "2. Mouse - Rp150.000\n" +
+        "3. Headset - Rp350.000\n\n" +
+        "Enter product number:"
+    );
+
+    if (productNumber === null) break;
+
+    selectedProduct = products[productNumber];
+
+    // PRODUCT NOT FOUND
+    if (!selectedProduct) {
+        alert("Product Not Found!");
+        continue;
+    }
+
+    // PURCHASE QUANTITY
+    while (true) {
+
+        quantity = prompt(
+            "Product: " + selectedProduct.name +
+            "\nPrice: Rp" + selectedProduct.price +
+            "\nStock: " + selectedProduct.stock +
+            "\n\nEnter quantity:"
+        );
+
+        if (quantity === null) break;
+
+        quantity = Number(quantity);
+
+        if (!Number.isInteger(quantity) || quantity <= 0) {
+            alert("Invalid Quantity!");
+            continue;
+        }
+
+        // STOCK CHECK
+        if (quantity > selectedProduct.stock) {
+            alert("Stock Not Enough!");
+            continue;
+        }
+
+        // TOTAL PRICE
+        total = quantity * selectedProduct.price;
+
+        alert(
+            "PURCHASE SUCCESSFUL!\n\n" +
+            "Product: " + selectedProduct.name +
+            "\nQuantity: " + quantity +
+            "\nTotal Price: Rp" +
+            total.toLocaleString("id-ID")
+        );
+
+        break;
+    }
+
+    if (quantity === null) continue;
+
+    break;
+}
+</script>
