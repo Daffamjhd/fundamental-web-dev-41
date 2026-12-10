@@ -1,0 +1,206 @@
+<script>
+/* ============================================================================
+   SISTEM CHECK-IN BANDARA (Fokus Utama: Modul 08 | Pendukung: Modul 01 - 07)
+   - Modul 01 & 03: const/let, Number, Date, ${}, ternary, while, switch.
+   - Modul 04 & 05: map, reduce, find, filter.
+   - Modul 06 (OOP): Class Penumpang (#pinRahasia privat & method verifikasi).
+   - Modul 07 (DS) : Set (cegah barang bagasi ganda) & Stack (UNDO barang terakhir).
+   - Modul 08 (UTAMA): JSON.parse/stringify, Promise, Promise.all, async/await,
+                       throw new Error, & try...catch...finally.
+============================================================================ */
+
+// Data syarat awal berbentuk teks JSON (Modul 08)
+const rawSyaratJson = `[
+  { "kode": "TIKET", "nama": "E-Ticket Aktif", "valid": true },
+  { "kode": "KTP", "nama": "Identitas / Paspor", "valid": false },
+  { "kode": "SEAT", "nama": "Konfirmasi Kursi", "valid": true }
+]`;
+
+// === MODUL 06: CLASS OOP DENGAN PRIVATE FIELD (#) ===
+class Penumpang {
+  #pinCheckin; // Terkunci di dalam class
+
+  constructor(nama, pin = "1234") {
+    this.nama = nama;
+    this.#pinCheckin = pin;
+    this.status = "BELUM CHECK-IN";
+  }
+
+  verifikasiPin(inputPin) {
+    if (!inputPin || inputPin.trim() !== this.#pinCheckin) {
+      throw new Error("PIN Check-in salah! (Gunakan PIN: 1234)");
+    }
+    return true;
+  }
+}
+
+// === MODUL 08: HELPER PROMISE & ASYNC ===
+const tunggu = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Simulasi pengecekan 1 dokumen syarat (jeda 250ms)
+const cekSyaratAsync = (syarat) =>
+  new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (syarat.valid) {
+        resolve(`✅ ${syarat.kode} (${syarat.nama}) -> VALID`);
+      } else {
+        reject(new Error(`Dokumen ${syarat.kode} (${syarat.nama}) belum diverifikasi!`));
+      }
+    }, 250);
+  });
+
+// === FUNGSI UTAMA ===
+async function jalankanCheckin() {
+  const MAX_BAGASI_KG = 20;
+  const penumpang = new Penumpang("Budi", "1234");
+  const waktuMulai = new Date();
+  const logGagal = [];
+
+  // Data bagasi: pakai Array (Stack untuk UNDO) & Set (cegah nama barang kembar)
+  const daftarBagasi = [{ nama: "Koper Utama", berat: 12 }];
+  const setNamaBagasi = new Set(["koper utama"]);
+
+  // MODUL 08: Bongkar JSON di dalam try...catch
+  let daftarSyarat = [];
+  try {
+    daftarSyarat = JSON.parse(rawSyaratJson);
+  } catch (err) {
+    alert(`Error membaca data JSON: ${err.message}`);
+    return;
+  }
+
+  try {
+    while (true) {
+      // Modul 04: hitung total berat bagasi (.reduce) & ubah daftar jadi teks (.map)
+      const totalBerat = daftarBagasi.reduce((acc, b) => acc + b.berat, 0);
+      const statusBagasi = totalBerat <= MAX_BAGASI_KG ? "AMAN" : "OVERWEIGHT";
+
+      const teksSyarat = daftarSyarat
+        .map((s) => `- [${s.kode}] ${s.nama}: ${s.valid ? "VALID" : "BELUM"}`)
+        .join("\n");
+
+      const teksBagasi = daftarBagasi
+        .map((b, i) => `${i + 1}. ${b.nama} (${b.berat} kg)`)
+        .join("\n");
+
+      const menu = prompt(
+        `=== CHECK-IN BANDARA: ${penumpang.nama} ===\n` +
+        `Syarat Dokumen:\n${teksSyarat}\n\n` +
+        `Bagasi (${totalBerat}/${MAX_BAGASI_KG} kg - ${statusBagasi}):\n${teksBagasi}\n\n` +
+        `Pilih perintah:\n` +
+        `1. VERIFIKASI (validasi dokumen, misal KTP)\n` +
+        `2. TAMBAH     (tambah barang bagasi - cek Set)\n` +
+        `3. UNDO       (keluarkan barang bagasi terakhir - Stack)\n` +
+        `4. CHECKIN    (cek semua syarat pakai Promise.all + cetak)\n` +
+        `5. EXIT`
+      );
+
+      if (menu === null || menu.trim().toUpperCase() === "EXIT" || menu.trim() === "5") {
+        penumpang.status = "BATAL";
+        break;
+      }
+
+      switch (menu.trim().toUpperCase()) {
+        case "1":
+        case "VERIFIKASI": {
+          const kode = prompt("Masukkan kode dokumen yang mau diverifikasi (contoh: KTP):");
+          if (!kode) continue;
+
+          const doc = daftarSyarat.find((s) => s.kode === kode.trim().toUpperCase());
+          if (!doc) {
+            alert("Kode dokumen tidak ditemukan!");
+            continue;
+          }
+
+          doc.valid = true;
+          alert(`Dokumen ${doc.kode} (${doc.nama}) sekarang VALID.`);
+          break;
+        }
+
+        case "2":
+        case "TAMBAH": {
+          const namaBrg = prompt("Nama barang bagasi baru (contoh: Ransel):");
+          if (!namaBrg || !namaBrg.trim()) continue;
+
+          const kunciNama = namaBrg.trim().toLowerCase();
+          if (setNamaBagasi.has(kunciNama)) {
+            alert(`Barang "${namaBrg.trim()}" sudah ada di bagasi!`);
+            continue;
+          }
+
+          const berat = Number(prompt(`Berat "${namaBrg.trim()}" dalam kg:`));
+          if (Number.isNaN(berat) || berat <= 0) {
+            alert("Berat harus berupa angka lebih dari 0.");
+            continue;
+          }
+
+          daftarBagasi.push({ nama: namaBrg.trim(), berat });
+          setNamaBagasi.add(kunciNama);
+          alert(`"${namaBrg.trim()}" (${berat} kg) masuk ke bagasi.`);
+          break;
+        }
+
+        case "3":
+        case "UNDO": {
+          if (daftarBagasi.length <= 1) {
+            alert("Koper Utama tidak bisa dihapus.");
+            continue;
+          }
+          const keluar = daftarBagasi.pop(); // Stack LIFO
+          setNamaBagasi.delete(keluar.nama.toLowerCase());
+          alert(`UNDO: "${keluar.nama}" dikeluarkan dari bagasi.`);
+          break;
+        }
+
+        case "4":
+        case "CHECKIN": {
+          try {
+            // 1. Cek PIN lewat method OOP (lempar Error jika salah)
+            const pin = prompt("Masukkan PIN Check-in (PIN: 1234):");
+            if (pin === null) break;
+            penumpang.verifikasiPin(pin);
+
+            // 2. Cek batas berat bagasi (Modul 08: throw new Error)
+            if (totalBerat > MAX_BAGASI_KG) {
+              throw new Error(`Bagasi kelebihan berat (${totalBerat} kg > ${MAX_BAGASI_KG} kg)! Gunakan UNDO.`);
+            }
+
+            // 3. MODUL 08: Promise.all mengecek semua dokumen secara bersamaan
+            const hasilCek = await Promise.all(
+              daftarSyarat.map((s) => cekSyaratAsync(s))
+            );
+
+            alert(`Semua syarat lolos:\n${hasilCek.join("\n")}\n\nSedang mencetak Boarding Pass...`);
+
+            // 4. Simulasi jeda cetak async/await
+            await tunggu(500);
+            penumpang.status = "BOARDING PASS TERBIT";
+            alert(`✈️ Check-in Berhasil! Selamat jalan, ${penumpang.nama}.`);
+          } catch (err) {
+            logGagal.push(err.message);
+            alert(`❌ CHECK-IN DITOLAK:\n${err.message}`);
+          }
+          break;
+        }
+
+        default:
+          alert("Perintah tidak dikenal! Pilih 1-5.");
+      }
+
+      if (penumpang.status === "BOARDING PASS TERBIT") break;
+    }
+  } finally {
+    // MODUL 08: Blok finally selalu berjalan & mencetak rekap JSON rapi
+    const rekap = {
+      penumpang: penumpang.nama,
+      status: penumpang.status,
+      totalBagasiKg: daftarBagasi.reduce((a, b) => a + b.berat, 0),
+      waktuSelesai: new Date().toLocaleTimeString("id-ID"),
+      riwayatPenolakan: logGagal,
+    };
+    alert(`=== REKAP CHECK-IN (JSON) ===\n\n${JSON.stringify(rekap, null, 2)}`);
+  }
+}
+
+jalankanCheckin();
+</script>

@@ -1,0 +1,278 @@
+<script>
+/* ============================================================================
+   KUNCI JAWABAN: MISSION CONTROL — SIMULASI PELUNCURAN SATELIT
+   Fokus Utama : Modul 08 (JSON, Error Handling, Promise, Promise.all, async/await)
+   Pendukung   : Modul 01 - 07 (Variabel, Loop, Array, OOP #private, Set, Stack)
+============================================================================ */
+
+// Data mentah berformat teks JSON (Modul 08)
+const rawSensorJson = `[
+  { "kode": "ENG-01", "nama": "Mesin Utama", "prioritas": 1, "bebanDaya": 40, "siap": true },
+  { "kode": "NAV-02", "nama": "Navigasi Orbit", "prioritas": 2, "bebanDaya": 25, "siap": true },
+  { "kode": "COM-03", "nama": "Antena Telemetri", "prioritas": 3, "bebanDaya": 15, "siap": false }
+]`;
+
+// === MODUL 06: OOP CLASS DENGAN PRIVATE FIELD (#) & GETTER ===
+class MisiSatelit {
+  #kodeOtorisasi; // Terkunci di dalam class, tidak bisa diubah dari luar
+
+  constructor(kodeOtorisasi = "ORBIT-2026") {
+    this.#kodeOtorisasi = kodeOtorisasi;
+    this.namaMisi = "(Belum ditentukan)";
+    this.status = "STANDBY";
+  }
+
+  get petunjukKode() {
+    // Hanya membocorkan sebagian kode agar tetap aman
+    return `${this.#kodeOtorisasi.slice(0, 5)}-****`;
+  }
+
+  // Melempar Error (Modul 08) jika kode otorisasi tidak cocok
+  verifikasiOtorisasi(inputKode) {
+    if (!inputKode || inputKode.trim().toUpperCase() !== this.#kodeOtorisasi) {
+      throw new Error("Akses ditolak! Kode otorisasi salah.");
+    }
+    return true;
+  }
+}
+
+// === MODUL 08: HELPER ASYNCHRONOUS (PROMISE + SETTIMEOUT) ===
+
+// 1. Helper jeda waktu untuk simulasi countdown
+const tunggu = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// 2. Diagnostik 1 sensor secara asynchronous (jeda 300ms)
+const cekSensorAsync = (sensor) =>
+  new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (sensor.siap === true) {
+        resolve(`✅ ${sensor.kode} (${sensor.nama}) -> OK`);
+      } else {
+        // reject otomatis memicu blok catch saat dijalankan dengan await
+        reject(new Error(`Sensor ${sensor.kode} (${sensor.nama}) belum siap! Perbaiki dulu.`));
+      }
+    }, 300);
+  });
+
+// === FUNGSI UTAMA (ASYNC/AWAIT + TRY...CATCH...FINALLY) ===
+async function jalankanMissionControl() {
+  const DAYA_TERSEDIA = 100;
+  const misi = new MisiSatelit("ORBIT-2026");
+  const waktuMulai = new Date(); // Modul 01: Date
+  const logInsiden = [];
+  const stackTambahSensor = [];  // Modul 07: Stack (LIFO) untuk fitur UNDO
+
+  let daftarSensor = [];
+  let kodeSensorSet = new Set(); // Modul 07: Set O(1) cegah duplikat kode sensor
+
+  // MODUL 08: JSON.parse wajib dibungkus try...catch agar aman jika JSON rusak
+  try {
+    daftarSensor = JSON.parse(rawSensorJson);
+    kodeSensorSet = new Set(daftarSensor.map((s) => s.kode.toUpperCase()));
+  } catch (err) {
+    alert(`FATAL ERROR: Format JSON sensor rusak!\nDetail: ${err.message}`);
+    return; // Hentikan program secara aman
+  }
+
+  // Blok try...catch...finally utama untuk menjamin laporan black-box selalu tampil
+  try {
+    // Modul 03: Perulangan menu utama
+    while (true) {
+      // Modul 04: .reduce() menghitung total beban daya seluruh sensor
+      const totalDaya = daftarSensor.reduce((acc, s) => acc + s.bebanDaya, 0);
+
+      // Modul 03: Ternary operator untuk status kecukupan daya
+      const statusDaya = totalDaya <= DAYA_TERSEDIA ? "CUKUP" : "KURANG (OVERLOAD)";
+
+      // Modul 04: .map() mengubah array objek menjadi daftar teks rapi
+      const listTeks = daftarSensor
+        .map(
+          (s) =>
+            `- [${s.kode}] ${s.nama} | Daya: ${s.bebanDaya} | Status: ${s.siap ? "SIAP" : "RUSAK"}`
+        )
+        .join("\n");
+
+      const menu = prompt(
+        `=== MISSION CONTROL SATELIT ===\n` +
+        `Daya Roket: ${totalDaya}/${DAYA_TERSEDIA} unit (${statusDaya})\n` +
+        `Daftar Sensor:\n${listTeks}\n\n` +
+        `Ketik perintah:\n` +
+        `1. PERBAIKI  (perbaiki sensor rusak, misal COM-03)\n` +
+        `2. TAMBAH    (tambah sensor baru - cek duplikat Set)\n` +
+        `3. UNDO      (batalkan sensor terakhir yg ditambah - Stack)\n` +
+        `4. LUNCURKAN (uji Promise.all + Countdown async/await)\n` +
+        `5. EXIT      (keluar & cetak Black-Box JSON)`
+      );
+
+      if (menu === null || menu.trim().toUpperCase() === "EXIT" || menu.trim() === "5") {
+        misi.status = "DIBATALKAN OPERATOR";
+        break;
+      }
+
+      const perintah = menu.trim().toUpperCase();
+
+      // Modul 03: switch...case untuk memilih fitur
+      switch (perintah) {
+        case "1":
+        case "PERBAIKI": {
+          const inputKode = prompt("Masukkan kode sensor yang mau diperbaiki (contoh: COM-03):");
+          if (!inputKode) continue;
+
+          // Modul 04: .find() mencari 1 objek sensor berdasarkan kode
+          const target = daftarSensor.find(
+            (s) => s.kode.toUpperCase() === inputKode.trim().toUpperCase()
+          );
+
+          if (!target) {
+            alert(`Sensor "${inputKode.trim()}" tidak ditemukan!`);
+            continue;
+          }
+
+          target.siap = true;
+          alert(`🔧 Sensor ${target.kode} (${target.nama}) berhasil diperbaiki! Status sekarang: SIAP.`);
+          break;
+        }
+
+        case "2":
+        case "TAMBAH": {
+          const kodeBaruRaw = prompt("Masukkan kode sensor baru (contoh: THM-04):");
+          if (!kodeBaruRaw || !kodeBaruRaw.trim()) {
+            alert("Kode sensor tidak boleh kosong.");
+            continue;
+          }
+
+          const kodeBaru = kodeBaruRaw.trim().toUpperCase();
+
+          // Modul 07: Set.has() cek kode duplikat dalam O(1)
+          if (kodeSensorSet.has(kodeBaru)) {
+            alert(`Gagal! Kode sensor "${kodeBaru}" sudah terdaftar.`);
+            continue;
+          }
+
+          const namaBaru = prompt(`Masukkan nama sensor untuk ${kodeBaru}:`);
+          if (!namaBaru || !namaBaru.trim()) continue;
+
+          const dayaBaru = Number(prompt(`Masukkan beban daya ${kodeBaru} (angka):`));
+          if (Number.isNaN(dayaBaru) || dayaBaru <= 0) {
+            alert("Beban daya harus berupa angka lebih dari 0.");
+            continue;
+          }
+
+          const sensorBaru = {
+            kode: kodeBaru,
+            nama: namaBaru.trim(),
+            prioritas: daftarSensor.length + 1,
+            bebanDaya: dayaBaru,
+            siap: true,
+          };
+
+          daftarSensor.push(sensorBaru);
+          kodeSensorSet.add(kodeBaru);
+          stackTambahSensor.push(kodeBaru); // Catat ke Stack untuk bisa di-UNDO
+
+          alert(`✅ Sensor [${kodeBaru}] ${sensorBaru.nama} ditambahkan!`);
+          break;
+        }
+
+        case "3":
+        case "UNDO": {
+          // Modul 07: Stack .pop() mengambil sensor yang terakhir kali ditambahkan
+          const kodeTerakhir = stackTambahSensor.pop();
+          if (!kodeTerakhir) {
+            alert("Tidak ada sensor tambahan yang bisa di-UNDO (3 sensor inti tidak bisa dihapus).");
+            continue;
+          }
+
+          // Hapus dari daftarSensor dan Set agar sinkron
+          daftarSensor = daftarSensor.filter((s) => s.kode !== kodeTerakhir);
+          kodeSensorSet.delete(kodeTerakhir);
+          alert(`↩️ UNDO berhasil! Sensor tambahan "${kodeTerakhir}" telah dihapus.`);
+          break;
+        }
+
+        case "4":
+        case "LUNCURKAN": {
+          // try...catch khusus proses peluncuran agar jika ABORT, operator masih bisa memperbaiki
+          try {
+            const namaMisiInput = prompt("Masukkan Nama Misi (contoh: Garuda-1):");
+            if (namaMisiInput === null) break;
+            if (!namaMisiInput.trim()) {
+              throw new Error("Nama misi tidak boleh kosong!");
+            }
+
+            const kodeInput = prompt(
+              `Masukkan Kode Otorisasi (petunjuk: ${misi.petunjukKode} | kunci: ORBIT-2026):`
+            );
+            if (kodeInput === null) break;
+
+            // 1. Cek otorisasi lewat method class (Modul 06 + throw Error Modul 08)
+            misi.verifikasiOtorisasi(kodeInput);
+
+            // 2. Cek kecukupan daya roket (Modul 08: throw new Error)
+            if (totalDaya > DAYA_TERSEDIA) {
+              throw new Error(
+                `Daya roket tidak cukup! Dibutuhkan ${totalDaya}, tersedia ${DAYA_TERSEDIA}.`
+              );
+            }
+
+            // 3. MODUL 08: Promise.all menjalankan diagnostik SEMUA sensor secara paralel
+            // Jika 1 saja sensor rusak (reject), Promise.all langsung lompat ke blok catch!
+            const hasilDiagnostik = await Promise.all(
+              daftarSensor.map((sensor) => cekSensorAsync(sensor))
+            );
+
+            alert(
+              `=== DIAGNOSTIK PARALEL LOLOS ===\n` +
+              `${hasilDiagnostik.join("\n")}\n\n` +
+              `Klik OK untuk memulai countdown peluncuran...`
+            );
+
+            // 4. MODUL 08: Countdown berurutan menggunakan async/await + helper tunggu()
+            for (let hitungan = 3; hitungan >= 1; hitungan--) {
+              await tunggu(400);
+              alert(`⏳ Hitung Mundur: ${hitungan}...`);
+            }
+
+            await tunggu(400);
+            misi.namaMisi = namaMisiInput.trim();
+            misi.status = "BERHASIL MELUNCUR";
+            alert(`🚀 ${misi.namaMisi} MELUNCUR KE ORBIT!`);
+            break; // Keluar dari switch
+          } catch (err) {
+            // Tangkap semua kegagalan (nama kosong, kode salah, daya kurang, atau sensor rusak)
+            misi.status = "ABORT";
+            logInsiden.push({ waktu: new Date().toLocaleTimeString("id-ID"), pesan: err.message });
+            alert(`🚨 LAUNCH ABORTED!\nAlasan: ${err.message}`);
+          }
+          break;
+        }
+
+        default:
+          alert("Perintah tidak dikenal! Ketik 1-5 atau PERBAIKI, TAMBAH, UNDO, LUNCURKAN, EXIT.");
+      }
+
+      // Jika sudah berhasil meluncur, akhiri loop utama agar masuk ke blok finally
+      if (misi.status === "BERHASIL MELUNCUR") {
+        break;
+      }
+    }
+  } catch (err) {
+    alert(`SYSTEM CRASH TERTANGKAP: ${err.message}`);
+  } finally {
+    // MODUL 08: finally SELALU berjalan baik saat sukses meluncur maupun saat EXIT
+    const laporanBlackBox = {
+      namaMisi: misi.namaMisi,
+      statusAkhir: misi.status,
+      waktuMulai: waktuMulai.toLocaleTimeString("id-ID"),
+      waktuSelesai: new Date().toLocaleTimeString("id-ID"),
+      totalSensorAktif: daftarSensor.length,
+      catatanInsiden: logInsiden,
+    };
+
+    // JSON.stringify(obj, null, 2) mencetak objek menjadi teks JSON rapi berindentasi 2 spasi
+    alert(`=== LAPORAN BLACK-BOX (JSON) ===\n\n${JSON.stringify(laporanBlackBox, null, 2)}`);
+  }
+}
+
+jalankanMissionControl();
+</script>

@@ -1,0 +1,197 @@
+<script>
+/* ============================================================================
+   KUNCI JAWABAN: MINI BLOG READER & BOOKMARK ARTIKEL (blog_reader.html)
+   Mencakup Modul 01 - 08 dengan titik masuk fetch().then().then().catch()
+============================================================================ */
+
+// === MODUL 06 (OOP) & MODUL 07 (SET, STACK, INSERTION SORT) ===
+class BookmarkManager {
+  // Private fields (#): data terkunci di dalam class (Encapsulation)
+  #daftarBookmark = [];
+  #idSet = new Set(); // Set O(1) untuk mencegah artikel duplikat
+
+  // Menambah artikel ke bookmark
+  tambah(post) {
+    if (this.#idSet.has(post.id)) {
+      throw new Error(`Artikel ID ${post.id} sudah ada di bookmark!`);
+    }
+
+    const itemBaru = {
+      id: post.id,
+      userId: post.userId,
+      title: post.title,
+      waktuSimpan: new Date().toLocaleTimeString("id-ID"), // Modul 01: Date
+    };
+
+    this.#daftarBookmark.push(itemBaru); // Stack push
+    this.#idSet.add(post.id);
+    return itemBaru;
+  }
+
+  // Menghapus bookmark terakhir (Prinsip Stack LIFO)
+  undo() {
+    const dihapus = this.#daftarBookmark.pop(); // Stack pop O(1)
+    if (!dihapus) return null;
+
+    this.#idSet.delete(dihapus.id); // Hapus juga dari Set agar bisa disimpan lagi nanti
+    return dihapus;
+  }
+
+  // Modul 07: Insertion Sort manual berdasarkan ID terkecil ke terbesar
+  urutkanById() {
+    const arr = [...this.#daftarBookmark]; // Spread operator (Immutability)
+    for (let i = 1; i < arr.length; i++) {
+      const key = arr[i];
+      let j = i - 1;
+      while (j >= 0 && arr[j].id > key.id) {
+        arr[j + 1] = arr[j];
+        j--;
+      }
+      arr[j + 1] = key;
+    }
+    this.#daftarBookmark = arr;
+  }
+
+  // Mengembalikan salinan daftar bookmark
+  getDaftar() {
+    return [...this.#daftarBookmark];
+  }
+}
+
+// === FUNGSI UTAMA APLIKASI (DIPANGGIL DI DALAM .then() KEDUA) ===
+function mulaiAplikasiBlog(posts) {
+  const manager = new BookmarkManager();
+
+  // Modul 03: while (true) untuk perulangan menu interaktif
+  while (true) {
+    const daftarSaatIni = manager.getDaftar();
+
+    // Modul 03 (Ternary) & Modul 04 (.map + .join)
+    const teksBookmark =
+      daftarSaatIni.length > 0
+        ? daftarSaatIni
+            .map((b, idx) => `${idx + 1}. [ID ${b.id}] ${b.title.slice(0, 30)}... (${b.waktuSimpan})`)
+            .join("\n")
+        : "(Belum ada artikel yang disimpan)";
+
+    const menu = prompt(
+      `=== MINI BLOG READER (${posts.length} Artikel Dimuat) ===\n` +
+      `Bookmark Anda (${daftarSaatIni.length}):\n${teksBookmark}\n\n` +
+      `Ketik perintah:\n` +
+      `1. CARI    (lihat 5 artikel milik userId 1-10)\n` +
+      `2. SIMPAN  (bookmark artikel berdasarkan ID 1-100)\n` +
+      `3. UNDO    (hapus bookmark terakhir - Stack)\n` +
+      `4. URUTKAN (urutkan bookmark by ID - Insertion Sort)\n` +
+      `5. EXIT    (keluar & ekspor JSON)`
+    );
+
+    if (menu === null || menu.trim().toUpperCase() === "EXIT" || menu.trim() === "5") {
+      break;
+    }
+
+    const perintah = menu.trim().toUpperCase();
+
+    // Modul 03: switch...case untuk menangani perintah
+    switch (perintah) {
+      case "1":
+      case "CARI": {
+        const userIdRaw = prompt("Masukkan userId penulis (1 - 10):");
+        if (userIdRaw === null) continue;
+
+        const targetUserId = Number(userIdRaw);
+        if (Number.isNaN(targetUserId) || targetUserId < 1 || targetUserId > 10) {
+          alert("userId tidak valid! Masukkan angka antara 1 sampai 10.");
+          continue;
+        }
+
+        // Modul 04: .filter() menyaring penulis, .slice(0, 5) ambil 5 teratas, .map() format teks
+        const hasil = posts
+          .filter((p) => p.userId === targetUserId)
+          .slice(0, 5)
+          .map((p) => `[ID ${p.id}] ${p.title}`)
+          .join("\n");
+
+        alert(`5 Artikel Pertama Milik User ${targetUserId}:\n\n${hasil}`);
+        break;
+      }
+
+      case "2":
+      case "SIMPAN": {
+        const idRaw = prompt("Masukkan ID artikel yang ingin disimpan (1 - 100):");
+        if (idRaw === null) continue;
+
+        const targetId = Number(idRaw);
+        if (Number.isNaN(targetId)) {
+          alert("ID harus berupa angka!");
+          continue;
+        }
+
+        // Modul 04: .find() mencari 1 artikel spesifik
+        const artikel = posts.find((p) => p.id === targetId);
+        if (!artikel) {
+          alert("Artikel tidak ditemukan");
+          continue;
+        }
+
+        // Modul 08: try...catch menangkap Error jika ID sudah ada di Set
+        try {
+          const tersimpan = manager.tambah(artikel);
+          alert(`✅ Berhasil disimpan!\nID: ${tersimpan.id}\nJudul: ${tersimpan.title}`);
+        } catch (err) {
+          alert(`❌ GAGAL SIMPAN: ${err.message}`);
+        }
+        break;
+      }
+
+      case "3":
+      case "UNDO": {
+        const terhapus = manager.undo();
+        alert(
+          terhapus
+            ? `↩️ UNDO berhasil! Artikel [ID ${terhapus.id}] dihapus dari bookmark.`
+            : "Bookmark masih kosong, tidak ada yang bisa di-UNDO."
+        );
+        break;
+      }
+
+      case "4":
+      case "URUTKAN": {
+        if (manager.getDaftar().length < 2) {
+          alert("Minimal simpan 2 artikel dulu untuk diurutkan.");
+          continue;
+        }
+        manager.urutkanById();
+        alert("✅ Bookmark berhasil diurutkan dari ID terkecil ke terbesar (Insertion Sort)!");
+        break;
+      }
+
+      default:
+        alert("Perintah tidak dikenali! Pilih 1-5 atau CARI, SIMPAN, UNDO, URUTKAN, EXIT.");
+    }
+  }
+
+  // Modul 08: JSON.stringify mencetak hasil akhir dengan rapi saat keluar
+  alert(`=== EKSPOR BOOKMARK (JSON) ===\n\n${JSON.stringify(manager.getDaftar(), null, 2)}`);
+}
+
+// === MODUL 08: TITIK MASUK UTAMA (FETCH + PROMISE CHAINING) ===
+fetch("https://jsonplaceholder.typicode.com/posts")
+  .then((res) => {
+    // Validasi status HTTP (200-299). Jika gagal, lempar ke .catch()
+    if (!res.ok) throw new Error("Fetch failed!");
+
+    // Bongkar respons JSON menjadi Array JavaScript
+    return res.json();
+  })
+  .then((posts) => {
+    // Data 100 artikel sudah siap -> jalankan aplikasi utama
+    mulaiAplikasiBlog(posts);
+  })
+  .catch((err) => {
+    // Menangkap error jika internet mati atau URL salah
+    alert(`Gagal memuat artikel: ${err.message}`);
+  })
+  .finally(() => {
+    console.log("Proses fetch selesai.");
+  });
+</script>
