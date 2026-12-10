@@ -1,0 +1,223 @@
+<script>
+/* ============================================================================
+   SISTEM BOOKING DAFTAR NAMA (MENCAKUP MATERI MODUL 01 - 08)
+   - Modul 01: Tipe data, Date (waktu), template literals (`...`), operator.
+   - Modul 03: Percabangan (if...else, switch...case), ternary, while loop.
+   - Modul 04: Pure function, arrow function, spread operator (...), map/find.
+   - Modul 05: Validasi data & manipulasi array.
+   - Modul 06: OOP Class, #private field (enkapsulasi), getter, static property.
+   - Modul 07: Set (cek duplikat O(1)), Stack LIFO (pop untuk Undo), Insertion Sort.
+   - Modul 08: Promise, setTimeout, async/await, try...catch...finally, JSON.stringify.
+============================================================================ */
+
+// === 1. MODUL 06: CLASS OOP (BLUEPRINT DATA BOOKING) ===
+class Booking {
+  // Private field (#kode): hanya bisa diakses di dalam class Booking (Encapsulation)
+  #kode;
+
+  // Static property: menempel langsung pada class Booking (bukan pada objeknya),
+  // dipakai untuk menghitung nomor urut otomatis setiap kali ada booking baru
+  static nomorUrut = 1;
+
+  constructor(nama) {
+    // Mengisi #kode dengan nomor urut lalu menaikkan counter dengan postfix (++)
+    this.#kode = `BK-00${Booking.nomorUrut++}`;
+    this.nama = nama;
+
+    // Modul 01: Objek Date untuk mencatat jam saat booking dibuat
+    this.waktu = new Date().toLocaleTimeString("id-ID");
+  }
+
+  // Getter: cara aman untuk membaca #kode dari luar class tanpa bisa mengubahnya
+  get kode() {
+    return this.#kode;
+  }
+
+  // Method khusus toJSON(): otomatis dipanggil oleh JSON.stringify()
+  // agar properti privat #kode ikut tercetak rapi di hasil JSON
+  toJSON() {
+    return { kode: this.#kode, nama: this.nama, waktu: this.waktu };
+  }
+}
+
+// === 2. MODUL 07 & 04: INSERTION SORT (URUTKAN NAMA A-Z SECARA IMMUTABLE) ===
+// Big O Time: O(n^2) worst case, O(n) best case | Space: O(n) karena menyalin array
+function urutkanNamaAZ(daftar) {
+  // Spread operator (...) membuat salinan array baru agar array asli tidak termutasi (Immutability)
+  const salinan = [...daftar];
+
+  // Mulai dari indeks 1, anggap indeks 0 sudah terurut
+  for (let i = 1; i < salinan.length; i++) {
+    const key = salinan[i]; // Elemen yang sedang disisipkan
+    let j = i - 1;
+
+    // Geser elemen di sebelah kiri yang abjadnya lebih besar ke kanan
+    while (j >= 0 && salinan[j].nama.toLowerCase() > key.nama.toLowerCase()) {
+      salinan[j + 1] = salinan[j];
+      j--;
+    }
+    // Letakkan 'key' pada posisi yang tepat
+    salinan[j + 1] = key;
+  }
+  return salinan;
+}
+
+// === 3. MODUL 08: PROMISE & ASYNC VALIDATION ===
+// Mensimulasikan proses penyimpanan ke server dengan jeda 150ms (Asynchronous)
+const simpanBookingAsync = (nama, setNama) =>
+  new Promise((resolve, reject) => {
+    setTimeout(() => {
+      const namaBersih = nama.trim(); // Hapus spasi berlebih di awal/akhir
+
+      // Jika nama kosong (falsy), tolak Promise dengan Error
+      if (!namaBersih) {
+        reject(new Error("Nama tidak boleh kosong!"));
+      }
+      // Modul 07: Set.has() mengecek apakah nama sudah terdaftar dalam waktu O(1)
+      else if (setNama.has(namaBersih.toLowerCase())) {
+        reject(new Error(`Nama "${namaBersih}" sudah ada di list booking!`));
+      }
+      // Jika valid, buat objek Booking baru dan selesaikan Promise (resolve)
+      else {
+        resolve(new Booking(namaBersih));
+      }
+    }, 150);
+  });
+
+// === 4. FUNGSI UTAMA (ASYNC/AWAIT, LOOP, SWITCH, & ERROR HANDLING) ===
+async function jalankanSistemBooking() {
+  const MAX_KUOTA = 5;             // Batas maksimal slot booking
+  let bookingList = [];            // Array penyimpan objek Booking
+  const namaTerdaftar = new Set(); // Struktur data Set untuk mencegah nama ganda
+
+  // Modul 08: try...catch...finally mencegah program crash jika ada error tak terduga
+  try {
+    // Modul 03: while (true) terus menampilkan menu sampai user memilih EXIT
+    while (true) {
+      // Modul 03 (Ternary) & Modul 04 (map): ubah array objek menjadi teks daftar bernomor
+      const daftarTeks = bookingList.length > 0
+        ? bookingList.map((b, i) => `${i + 1}. [${b.kode}] ${b.nama} (Jam: ${b.waktu})`).join("\n")
+        : "(Belum ada nama yang booking)";
+
+      // Ternary operator untuk menampilkan status kuota
+      const statusKuota =
+        bookingList.length >= MAX_KUOTA
+          ? "PENUH"
+          : `Tersisa ${MAX_KUOTA - bookingList.length} slot`;
+
+      // Menampilkan list nama langsung di atas pilihan perintah
+      const menu = prompt(
+        `=== SISTEM BOOKING (${statusKuota}) ===\n` +
+        `Daftar Nama Saat Ini:\n${daftarTeks}\n\n` +
+        `Ketik perintah:\n` +
+        `1. TAMBAH  (masukkan nama baru ke list)\n` +
+        `2. URUTKAN (urutkan nama A-Z dengan Insertion Sort)\n` +
+        `3. CARI    (cari nama di list)\n` +
+        `4. BATAL   (hapus booking terakhir / Stack Undo)\n` +
+        `5. EXIT    (keluar & lihat rekap JSON)`
+      );
+
+      // Jika user menekan Cancel (null), mengetik EXIT, atau 5 -> keluar dari while loop
+      if (menu === null || menu.trim().toUpperCase() === "EXIT" || menu.trim() === "5") {
+        break;
+      }
+
+      const pilihan = menu.trim().toUpperCase();
+
+      // Modul 03: switch...case untuk menangani setiap menu perintah
+      switch (pilihan) {
+        case "1":
+        case "TAMBAH": {
+          // Cek apakah kuota sudah penuh sebelum meminta nama
+          if (bookingList.length >= MAX_KUOTA) {
+            alert("Kuota booking sudah penuh!\n\nPenjelasan: Panjang bookingList sudah mencapai MAX_KUOTA (5).");
+            break;
+          }
+
+          const inputNama = prompt("Masukkan nama pemesan:");
+          if (inputNama === null) break; // Batal jika user klik Cancel
+
+          try {
+            // Modul 08: await menunggu Promise simpanBookingAsync selesai tanpa memblokir
+            const bookingBaru = await simpanBookingAsync(inputNama, namaTerdaftar);
+
+            // Masukkan objek ke array list dan catat namanya ke Set
+            bookingList.push(bookingBaru);
+            namaTerdaftar.add(bookingBaru.nama.toLowerCase());
+
+            alert(
+              `Berhasil! "${bookingBaru.nama}" (${bookingBaru.kode}) masuk ke list.\n\n` +
+              `Penjelasan: Objek dibuat dari class Booking, lolos validasi Set & Promise.`
+            );
+          } catch (err) {
+            // Menangkap error jika nama kosong atau duplikat dari reject()
+            alert(`GAGAL BOOKING: ${err.message}\n\nPenjelasan: Error ditangkap oleh blok catch.`);
+          }
+          break;
+        }
+
+        case "2":
+        case "URUTKAN": {
+          if (bookingList.length < 2) {
+            alert("Minimal butuh 2 nama di list untuk diurutkan.");
+            break;
+          }
+          // Memanggil fungsi Insertion Sort dan mengganti referensi bookingList
+          bookingList = urutkanNamaAZ(bookingList);
+          alert("List berhasil diurutkan A-Z!\n\nPenjelasan: Diurutkan memakai algoritma Insertion Sort.");
+          break;
+        }
+
+        case "3":
+        case "CARI": {
+          const cariNama = prompt("Masukkan nama yang ingin dicari:");
+          if (!cariNama) break;
+
+          // Modul 04: Array.prototype.find() mencari elemen pertama yang cocok (Linear Search O(n))
+          const ketemu = bookingList.find(
+            (b) => b.nama.toLowerCase() === cariNama.trim().toLowerCase()
+          );
+
+          alert(
+            ketemu
+              ? `Ditemukan!\nKode: ${ketemu.kode}\nNama: ${ketemu.nama}\nWaktu: ${ketemu.waktu}\n\nPenjelasan: Ditemukan menggunakan .find().`
+              : `Nama "${cariNama.trim()}" tidak ditemukan di list booking.`
+          );
+          break;
+        }
+
+        case "4":
+        case "BATAL": {
+          // Modul 07: Prinsip Stack (LIFO - Last In First Out), .pop() menghapus item paling belakang O(1)
+          const dihapus = bookingList.pop();
+          if (!dihapus) {
+            alert("List masih kosong, tidak ada booking yang bisa dibatalkan.");
+          } else {
+            // Hapus juga dari Set agar nama tersebut bisa booking lagi nanti
+            namaTerdaftar.delete(dihapus.nama.toLowerCase());
+            alert(
+              `Booking "${dihapus.nama}" (${dihapus.kode}) dibatalkan.\n\n` +
+              `Penjelasan: Menggunakan .pop() (Stack LIFO) dan Set.delete().`
+            );
+          }
+          break;
+        }
+
+        default:
+          alert("Perintah tidak dikenali! Ketik 1-5 atau TAMBAH, URUTKAN, CARI, BATAL, EXIT.");
+      }
+    }
+  } catch (err) {
+    alert(`Terjadi kesalahan sistem: ${err.message}`);
+  } finally {
+    // Modul 08: Blok finally selalu dieksekusi di akhir, menampilkan rekap JSON rapi (indentasi 2 spasi)
+    alert(
+      `=== REKAP FINAL BOOKING (JSON) ===\n\n${JSON.stringify(bookingList, null, 2)}\n\n` +
+      `Penjelasan: Blok finally selalu berjalan saat keluar & mencetak data via JSON.stringify().`
+    );
+  }
+}
+
+// Menjalankan aplikasi booking
+jalankanSistemBooking();
+</script>

@@ -1,0 +1,83 @@
+<script>
+/* PENJELASAN GAYA PENULISAN SOAL 2:
+   1. Menggunakan Map (Hash Map) dengan method .has() dan .get() untuk menyimpan pasangan [id, data].
+   2. Menggunakan switch (true) agar tiap case bisa menguji ekspresi kondisi boolean, bukan cuma nilai tunggal.
+   3. Menggunakan label perulangan (mainMenu:, qtyStep:, payStep:) agar break/continue bisa meloncat ke loop tertentu.
+*/
+
+const voucherMap = new Map([
+  // Map menjaga urutan sisipan dan memudahkan pengecekan kunci lewat .has()
+  [101, { title: "Voucher 100 Diamond", unitPrice: 30000, quota: 5 }],
+  [102, { title: "Voucher 500 Diamond", unitPrice: 140000, quota: 3 }],
+  [103, { title: "Weekly Pass", unitPrice: 45000, quota: 4 }],
+]);
+
+// Arrow function ringkas untuk menyusun teks daftar dari Map.entries()
+const formatVoucherList = () => {
+  const lines = ["=== TOKO VOUCHER GAME ==="];
+  // Destructuring [id, data] langsung mengambil kunci dan nilai dari tiap entri Map
+  for (const [id, data] of voucherMap.entries()) {
+    lines.push(`Kode ${id}: ${data.title} - Rp${data.unitPrice} (Sisa: ${data.quota})`);
+  }
+  lines.push("\nKetik kode voucher (atau 'exit'):");
+  return lines.join("\n");
+};
+
+const startVoucherFlow = () => {
+  // Label 'mainMenu' menandai perulangan paling luar
+  mainMenu: while (true) {
+    const inputCode = prompt(formatVoucherList());
+
+    // switch (true) mengevaluasi ekspresi di tiap case; yang pertama bernilai true akan dijalankan
+    switch (true) {
+      case inputCode === null:
+      case inputCode.trim().toLowerCase() === "exit":
+        alert("Keluar dari toko voucher.\n\nPenjelasan: Memakai 'break mainMenu' untuk menghentikan loop utama.");
+        break mainMenu;
+
+      case !voucherMap.has(Number(inputCode)):
+        alert("Product not found\n\nPenjelasan: voucherMap.has() bernilai false, lalu 'continue mainMenu' mengulang dari awal.");
+        continue mainMenu;
+    }
+
+    const voucher = voucherMap.get(Number(inputCode));
+
+    // Label 'qtyStep' menandai tahap input nominasi/jumlah paket
+    qtyStep: while (true) {
+      const inputQty = prompt(`${voucher.title} (Rp${voucher.unitPrice} | Sisa: ${voucher.quota})\nMasukkan jumlah paket:`);
+      // Jika tekan Cancel di tahap jumlah, langsung kembali ke pilihan awal (mainMenu)
+      if (inputQty === null) continue mainMenu;
+
+      const qty = Number(inputQty);
+      if (Number.isNaN(qty) || qty <= 0 || qty > voucher.quota) {
+        alert("Stok tidak cukup\n\nPenjelasan: Jumlah melebihi kuota, 'continue qtyStep' mengulang halaman nominasi.");
+        continue qtyStep;
+      }
+
+      const requiredPay = voucher.unitPrice * qty;
+
+      // Label 'payStep' menandai tahap total harga & nominal yang diperlukan
+      payStep: while (true) {
+        const inputMoney = prompt(`Total Harga: Rp${requiredPay}\nNominal yang diperlukan: Rp${requiredPay}\nMasukkan pembayaran:`);
+        // Jika tekan Cancel di tahap bayar, kembali ke tahap nominasi (qtyStep)
+        if (inputMoney === null) continue qtyStep;
+
+        const money = Number(inputMoney);
+        if (Number.isNaN(money) || money < requiredPay) {
+          alert(`Pembayaran belum cukup. Nominal yang diperlukan: Rp${requiredPay}\n\nPenjelasan: Ulangi input di payStep.`);
+          continue payStep;
+        }
+
+        voucher.quota -= qty;
+        alert(
+          `Transaksi Sukses!\nItem: ${voucher.title} x${qty}\nTotal: Rp${requiredPay}\nKembalian: Rp${money - requiredPay}\n\n` +
+          `Penjelasan: 'break mainMenu' melompat keluar dari seluruh loop bertingkat sekaligus.`
+        );
+        break mainMenu;
+      }
+    }
+  }
+};
+
+startVoucherFlow();
+</script>

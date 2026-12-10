@@ -1,0 +1,92 @@
+<script>
+/* 
+Dapur Eksperimen "Racik Resep Bebas" (Command Crafting + Enkapsulasi + Currying)
+PENJELASAN (Materi 1-8 — Mekanisme Crafting Perintah Bebas):
+   - Modul 01 & 03: String manipulation, if/else, ternary, while loop.
+   - Modul 04 & 05: Currying pengali rasa & filter bahan unik.
+   - Modul 06 & 07: Class Panci dengan #private field, Stack (BATAL/Undo), & Map skor bahan.
+   - Modul 08: JSON.stringify, Promise, async/await, try...catch.
+*/
+
+const skorBahan = new Map([
+  ["kopi", 30],
+  ["susu", 25],
+  ["gula", 15],
+  ["cokelat", 35],
+  ["matcha", 40],
+]);
+
+// Currying: menentukan pengali kualitas berdasarkan jumlah bahan (Materi 04)
+const buatPengaliRasa = (bonus) => (skorDasar) => Math.round(skorDasar * bonus);
+
+class PanciRacik {
+  #isi = []; // Private field (Materi 06)
+
+  tambah(bahan) {
+    this.#isi.push(bahan);
+  }
+  batalTerakhir() {
+    return this.#isi.pop(); // Stack LIFO (Materi 07)
+  }
+  lihatIsi() {
+    return [...this.#isi]; // Immutable copy (Materi 04)
+  }
+}
+
+const seduhAsync = (daftarBahan, skorAkhir) =>
+  new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (daftarBahan.length < 2) {
+        reject(new Error("Minimal masukkan 2 bahan sebelum menyeduh!"));
+      } else {
+        resolve({ racikan: daftarBahan, skorRasa: skorAkhir, rating: skorAkhir >= 80 ? "Bintang 5" : "Lumayan" });
+      }
+    }, 200);
+  });
+
+async function mulaiDapur() {
+  const panci = new PanciRacik();
+
+  while (true) {
+    const perintah = prompt(
+      `=== DAPUR RACIK BEBAS ===\n` +
+      `Bahan tersedia: kopi, susu, gula, cokelat, matcha\n` +
+      `Isi Panci: [${panci.lihatIsi().join(", ") || "Kosong"}]\n\n` +
+      `Ketik: MASUKKAN <bahan>, BATAL, SEDUH, atau EXIT:`
+    );
+
+    if (perintah === null || perintah.trim().toUpperCase() === "EXIT") {
+      alert("Dapur ditutup.");
+      break;
+    }
+
+    const [aksi, bahanRaw] = perintah.trim().toLowerCase().split(" ");
+
+    try {
+      if (aksi === "masukkan") {
+        if (!bahanRaw || !skorBahan.has(bahanRaw)) {
+          throw new Error(`Bahan "${bahanRaw || ""}" tidak ada di rak!`);
+        }
+        panci.tambah(bahanRaw);
+        alert(`"${bahanRaw}" masuk ke panci!`);
+      } else if (aksi === "batal") {
+        const keluar = panci.batalTerakhir();
+        alert(keluar ? `Bahan terakhir "${keluar}" dikeluarkan (Stack pop).` : "Panci masih kosong.");
+      } else if (aksi === "seduh") {
+        const isi = panci.lihatIsi();
+        const totalDasar = isi.reduce((acc, b) => acc + skorBahan.get(b), 0);
+        const pengali = buatPengaliRasa(isi.length >= 3 ? 1.2 : 1.0);
+        const hasil = await seduhAsync(isi, pengali(totalDasar));
+        alert(`☕ Minuman Siap!\n\n${JSON.stringify(hasil, null, 2)}`);
+        break;
+      } else {
+        alert("Perintah tidak dikenali. Contoh: MASUKKAN kopi, BATAL, SEDUH, atau EXIT.");
+      }
+    } catch (err) {
+      alert(`GAGAL: ${err.message}`);
+    }
+  }
+}
+
+mulaiDapur();
+</script>

@@ -1,0 +1,84 @@
+<script>
+/* PENJELASAN GAYA PENULISAN SOAL 1:
+   1. Menyimpan data sebagai Object Literal (key 1, 2, 3) agar bisa dicari langsung pakai cafeMenu[pick] tanpa .find().
+   2. Menggunakan Function Expression (const namaFungsi = function() {}), yang tidak di-hoist seperti function declaration.
+   3. Menggunakan perulangan do...while agar blok prompt tampil minimal sekali sebelum mengecek kondisi lanjut/ulang.
+*/
+
+const cafeMenu = {
+  // Key angka otomatis menjadi string properti objek; diakses langsung via bracket notation
+  1: { name: "Kopi Susu Gula Aren", price: 22000, stock: 6 },
+  2: { name: "Matcha Latte", price: 28000, stock: 4 },
+  3: { name: "Croissant Butter", price: 25000, stock: 5 },
+};
+
+const showCafeMenu = function () {
+  let msg = "=== MENU CAFE ===\n";
+  // for...in dipakai untuk menelusuri tiap key/properti di dalam objek cafeMenu
+  for (const key in cafeMenu) {
+    const item = cafeMenu[key];
+    msg += `${key}. ${item.name} - Rp${item.price} (Stok: ${item.stock})\n`;
+  }
+  return msg + "\nMasukkan nomor menu (atau 'exit'):";
+};
+
+const runCafeOrder = function () {
+  let keepShopping = true;
+
+  // do...while menjalankan isi blok dulu, baru cek keepShopping di akhir putaran
+  do {
+    const pick = prompt(showCafeMenu());
+
+    // Jika user klik Cancel (null) atau ketik 'exit', ubah flag jadi false untuk berhenti
+    if (pick === null || pick.trim().toLowerCase() === "exit") {
+      alert("Pesanan cafe ditutup.\n\nPenjelasan: Loop do...while berhenti karena keepShopping diubah menjadi false.");
+      keepShopping = false;
+    } else if (!cafeMenu[pick]) {
+      // Jika key tidak ada di cafeMenu, hasilnya undefined (falsy), lalu di-NOT (!) menjadi true
+      alert("Product not found\n\nPenjelasan: Nomor tidak ditemukan di objek cafeMenu, kembali ke pilihan awal.");
+    } else {
+      const chosen = cafeMenu[pick];
+      let qty = 0;
+      let validQty = false;
+
+      // Loop khusus nominasi/jumlah beli sampai validQty bernilai true
+      do {
+        const rawQty = prompt(`${chosen.name} (Rp${chosen.price} | Stok: ${chosen.stock})\nMasukkan jumlah beli:`);
+        if (rawQty === null) break; // Keluar dari loop nominasi jika user menekan Cancel
+        qty = Number(rawQty);
+
+        if (Number.isNaN(qty) || qty <= 0 || qty > chosen.stock) {
+          alert("Stok tidak cukup\n\nPenjelasan: Jumlah melebihi stok atau tidak valid, ulangi input nominasi.");
+        } else {
+          validQty = true; // Menandai nominasi valid agar keluar dari do...while nominasi
+        }
+      } while (!validQty);
+
+      if (validQty) {
+        const needed = chosen.price * qty;
+        let paidDone = false;
+
+        // Loop khusus pembayaran sampai nominal mencukupi
+        do {
+          const rawPay = prompt(`Total Harga: Rp${needed}\nNominal yang diperlukan: Rp${needed}\nMasukkan uang bayar:`);
+          if (rawPay === null) break;
+          const pay = Number(rawPay);
+
+          if (Number.isNaN(pay) || pay < needed) {
+            alert(`Uang kurang. Nominal yang diperlukan: Rp${needed}\n\nPenjelasan: Nominal bayar lebih kecil dari total tagihan.`);
+          } else {
+            chosen.stock -= qty; // Mengurangi stok langsung pada objek terpilih
+            alert(
+              `Berhasil! ${chosen.name} x${qty} | Total: Rp${needed} | Kembali: Rp${pay - needed}\n\n` +
+              `Penjelasan: Transaksi sukses, stok berkurang menjadi ${chosen.stock}.`
+            );
+            paidDone = true;
+          }
+        } while (!paidDone);
+      }
+    }
+  } while (keepShopping);
+};
+
+runCafeOrder();
+</script>

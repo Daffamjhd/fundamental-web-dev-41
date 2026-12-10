@@ -1,0 +1,105 @@
+<script>
+/* PENJELASAN SOAL 1 (Mencakup Modul 01 - 08, Bukan Jual-Beli):
+   - Situasi: Memilih jalur gunung, memilih jumlah pos yang ditempuh, dan mencocokkan bekal stamina.
+   - Modul 01 & 03: Tipe data/Date, if...else, do...while, dan ternary operator.
+   - Modul 04 & 05: Function expression, filter/reduce, dan akumulasi poin latihan duplikat.
+   - Modul 06 & 07: Object literal lookup, for...in, dan Map untuk catatan pendakian unik.
+   - Modul 08: JSON.stringify, Promise + setTimeout, async/await, dan try...catch...finally.
+*/
+
+const TGL_PENCAK = new Date("2026-12-18");
+const LOG_LATIHAN = ["10", 4, null, {}, 4, 7, [], 4]; // Angka 4 muncul 3x -> (4+4+4)*10 = 120 stamina ekstra
+
+const trailMapObj = {
+  1: { name: "Jalur Cemara", staminaPerPost: 25, maxPosts: 4 },
+  2: { name: "Jalur Puncak Batu", staminaPerPost: 40, maxPosts: 3 },
+  3: { name: "Jalur Lembah Kabut", staminaPerPost: 20, maxPosts: 5 },
+};
+
+const catatanPendakian = new Map();
+
+const hitungBonusStamina = function (arr) {
+  const angka = arr.filter(function (v) { return typeof v === "number"; });
+  const duplikat = angka.filter(function (n) { return angka.indexOf(n) !== angka.lastIndexOf(n); });
+  return duplikat.reduce(function (a, b) { return a + b; }, 0) * 10;
+};
+
+const showTrailMenu = function () {
+  let teks = "=== SIMULATOR RUTE PENDAKIAN ===\n";
+  for (const key in trailMapObj) {
+    const jalur = trailMapObj[key];
+    teks += `${key}. ${jalur.name} | ${jalur.staminaPerPost} stamina/pos | Maks: ${jalur.maxPosts} pos\n`;
+  }
+  return teks + "\nPilih nomor jalur (atau ketik 'exit'):";
+};
+
+const cekBekalStaminaAsync = function (kebutuhan, bekal) {
+  return new Promise(function (resolve, reject) {
+    setTimeout(function () {
+      if (Number.isNaN(bekal) || bekal < kebutuhan) {
+        reject(new Error(`Bekal stamina kurang! Stamina yang diperlukan: ${kebutuhan} poin`));
+      } else {
+        resolve({ siapBerangkat: true, sisaCadangan: bekal - kebutuhan });
+      }
+    }, 150);
+  });
+};
+
+const runTrailSimulator = async function () {
+  const selisihHari = Math.floor((TGL_PENCAK - new Date("2026-12-09")) / (1000 * 60 * 60 * 24));
+  const pemanasan = selisihHari >= 7 ? hitungBonusStamina(LOG_LATIHAN) : 0;
+
+  let lanjut = true;
+  do {
+    const pick = prompt(showTrailMenu());
+    if (pick === null || pick.trim().toLowerCase() === "exit") {
+      alert("Simulator pendakian ditutup.\n\nPenjelasan: Loop do...while berhenti karena lanjut = false.");
+      lanjut = false;
+    } else if (!trailMapObj[pick]) {
+      alert("Trail not found\n\nPenjelasan: Nomor jalur tidak ada di trailMapObj, kembali ke pilihan awal.");
+    } else {
+      const jalur = trailMapObj[pick];
+      let targetPos = 0;
+      let posValid = false;
+
+      do {
+        const rawPos = prompt(`${jalur.name} (${jalur.staminaPerPost} stamina/pos | Maks: ${jalur.maxPosts} pos)\nMasukkan jumlah pos yang mau ditempuh:`);
+        if (rawPos === null) break;
+        targetPos = Number(rawPos);
+        if (Number.isNaN(targetPos) || targetPos <= 0 || targetPos > jalur.maxPosts) {
+          alert("Target pos melebihi batas jalur\n\nPenjelasan: Jumlah pos tidak valid/melebihi batas, ulangi halaman nominasi pos.");
+        } else {
+          posValid = true;
+        }
+      } while (!posValid);
+
+      if (posValid) {
+        const bebanAwal = jalur.staminaPerPost * targetPos;
+        const diperlukan = Math.max(10, bebanAwal - pemanasan);
+        let siap = false;
+
+        do {
+          const rawBekal = prompt(`Beban Jalur: ${bebanAwal} | Bonus Pemanasan: ${pemanasan}\nStamina yang diperlukan: ${diperlukan} poin\nMasukkan poin stamina bekal pendaki:`);
+          if (rawBekal === null) break;
+          try {
+            const hasil = await cekBekalStaminaAsync(diperlukan, Number(rawBekal));
+            jalur.maxPosts -= targetPos;
+            const kodeRute = `RUTE-${catatanPendakian.size + 1}`;
+            const laporan = { kodeRute, jalur: jalur.name, targetPos, diperlukan, sisaCadangan: hasil.sisaCadangan };
+            catatanPendakian.set(kodeRute, laporan);
+            const tingkat = targetPos >= 3 ? "Menantang" : "Santai";
+            alert(`Rute Disetujui (${tingkat})!\n${JSON.stringify(laporan, null, 2)}\n\nPenjelasan: Memakai do...while, Object lookup, Map, JSON & async/await.`);
+            siap = true;
+          } catch (err) {
+            alert(`${err.message}\n\nPenjelasan: Ditolak di catch karena stamina bekal kurang, ulangi input stamina.`);
+          } finally {
+            // Selesai pengecekan stamina
+          }
+        } while (!siap);
+      }
+    }
+  } while (lanjut);
+};
+
+runTrailSimulator();
+</script>
