@@ -1,0 +1,30 @@
+#test1{
+    height: 200vh;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 20px;
+    
+}
+
+#test1 > div:nth-child(odd){
+    background-color:sienna;
+}
+
+#test1 > div:nth-child(even){
+    background-color: sienna;
+}
+#test1 > #child01{
+    grid-column-start: 2;
+    grid-column-end: 4;
+}
+#test1 > #child02{
+    grid-column-start: 1;
+    grid-column-end: 3;
+}   
+#test1 > #child03{
+    grid-column-start: 3;
+    grid-column-end: 4;
+    grid-row-start: 2;
+    grid-row-end: 4;
+}       
